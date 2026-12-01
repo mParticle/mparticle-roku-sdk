@@ -7,19 +7,19 @@ on:
     paths:
       - package.json
 
-concurrency:
-  group: release-publish
-  cancel-in-progress: false
-
 permissions: {}
 
 jobs:
-  publish:
-    name: Tag and publish GitHub release
+  # package.json also changes for dependency updates, so only a version without a release goes on to publish.
+  check:
+    name: Check for an existing release
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 5
     permissions:
-      contents: write # create the tag and the release
+      contents: read # gh release view
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.check.outputs.release }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -30,7 +30,6 @@ jobs:
         id: version
         run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
 
-      # package.json also changes for dependency updates, so only a version without a release goes on.
       - name: Check for an existing release
         id: check
         env:
@@ -44,10 +43,30 @@ jobs:
             echo "release=true" >> "$GITHUB_OUTPUT"
           fi
 
+  publish:
+    name: Tag and publish GitHub release
+    needs: check
+    if: needs.check.outputs.release == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Waits for the environment's required reviewers before the tag and release are created.
+    environment: release
+    # One group per version, held while a run waits for approval: runs for different versions never replace each
+    # other, and a second run for the same version waits, then finds the release made and stops.
+    concurrency:
+      group: release-publish-${{ needs.check.outputs.version }}
+      cancel-in-progress: false
+    permissions:
+      contents: write # create the tag and the release
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Check version files agree
-        if: steps.check.outputs.release == 'true'
         env:
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ needs.check.outputs.version }}
         run: |
           if ! grep -q "^    SDK_VERSION = \"${VERSION}\"$" mParticleCore.brs; then
             echo "::error::SDK_VERSION in mParticleCore.brs does not match package.json ($VERSION)"
@@ -59,20 +78,23 @@ jobs:
           fi
 
       - name: Extract release notes
-        if: steps.check.outputs.release == 'true'
         uses: ffurrer2/extract-release-notes@273da39a24fb7db106a35526c8162815faffd31d # v3.1.0
         with:
           release_notes_file: RELEASE_NOTES.md
 
       - name: Create GitHub release
-        if: steps.check.outputs.release == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ needs.check.outputs.version }}
           RELEASE_COMMIT: ${{ github.sha }}
-        run: >-
-          gh release create "v$VERSION"
-          --title "v$VERSION"
-          --notes-file RELEASE_NOTES.md
-          --target "$RELEASE_COMMIT"
-          --latest
+        # Checked again here: an earlier run for this version may have released it while this one waited.
+        run: |
+          if gh release view "v$VERSION" > /dev/null 2>&1; then
+            echo "v$VERSION was released by an earlier run; nothing to do"
+            exit 0
+          fi
+          gh release create "v$VERSION" \
+            --title "v$VERSION" \
+            --notes-file RELEASE_NOTES.md \
+            --target "$RELEASE_COMMIT" \
+            --latest
