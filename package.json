@@ -20,8 +20,8 @@
   "devDependencies": {
     "brighterscript": "0.73.8",
     "brighterscript-formatter": "1.8.4",
-    "brs-node": "2.7.2",
-    "brs-scenegraph": "0.7.2",
+    "brs-node": "2.7.3",
+    "brs-scenegraph": "0.7.3",
     "rooibos-roku": "^5.17.0"
   },
   "overrides": {
