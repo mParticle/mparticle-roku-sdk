@@ -21,11 +21,14 @@ namespace tests
 
         @describe("Pinned certificate bundle")
 
-        @it("holds exactly the GoDaddy G2 intermediate and root")
+        @it("holds exactly the GoDaddy G2 intermediate and root plus the GoDaddy R1 and ISRG X1/X2 backup roots")
         function _()
             m.assertEqual(m.pinnedFingerprints(), [
                 "973a41276ffd01e027a2aad49e34c37846d3e976ff6a620b6712e33832041aa6",
-                "45140b3247eb9cc8c5b4f0d7b53091f73292089e6e5a63e2749dd3aca9198eda"
+                "45140b3247eb9cc8c5b4f0d7b53091f73292089e6e5a63e2749dd3aca9198eda",
+                "25cf3da8e9b97addbf92543c2b82527c8a4e2cff2062a6483040d4b64ace719f",
+                "96bcec06264976f37460779acf28c5a7cfe8a3c0aae11a8ffcee05c0bddf08c6",
+                "69729b8e15a86efc177a57afb7171dfc64add28c2fca8cf1507e34453ccb1470"
             ])
         end function
 
