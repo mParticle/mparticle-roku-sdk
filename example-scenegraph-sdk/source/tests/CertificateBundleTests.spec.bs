@@ -1,0 +1,33 @@
+namespace tests
+    @suite
+    class CertificateBundleTests extends rooibos.BaseTestSuite
+
+        private function pinnedFingerprints() as object
+            pem = ReadAsciiFile("pkg:/source/mparticle/mParticleBundle.crt")
+            fingerprints = []
+            for each block in pem.split("-----BEGIN CERTIFICATE-----")
+                endIndex = block.instr("-----END CERTIFICATE-----")
+                if endIndex >= 0
+                    body = block.left(endIndex).replace(chr(13), "").replace(chr(10), "").trim()
+                    der = CreateObject("roByteArray")
+                    der.FromBase64String(body)
+                    digest = CreateObject("roEVPDigest")
+                    digest.setup("sha256")
+                    fingerprints.push(digest.process(der))
+                end if
+            end for
+            return fingerprints
+        end function
+
+        @describe("Pinned certificate bundle")
+
+        @it("holds exactly the GoDaddy G2 intermediate and root")
+        function _()
+            m.assertEqual(m.pinnedFingerprints(), [
+                "973a41276ffd01e027a2aad49e34c37846d3e976ff6a620b6712e33832041aa6",
+                "45140b3247eb9cc8c5b4f0d7b53091f73292089e6e5a63e2749dd3aca9198eda"
+            ])
+        end function
+
+    end class
+end namespace
