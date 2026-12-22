@@ -18,8 +18,8 @@
     "test:headless": "./run-tests-headless.sh"
   },
   "devDependencies": {
-    "brighterscript": "0.73.9",
-    "brighterscript-formatter": "1.8.5",
+    "brighterscript": "0.73.10",
+    "brighterscript-formatter": "1.8.6",
     "brs-node": "2.7.3",
     "brs-scenegraph": "0.7.3",
     "rooibos-roku": "^5.17.0"
